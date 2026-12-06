@@ -1,0 +1,23 @@
+[Unit]
+Description=openHop-Datensammler für das Repeater-Dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=openhop-dashboard
+Group=openhop-dashboard
+EnvironmentFile=/etc/openhop-userdashboard.env
+ExecStart=/usr/bin/python3 -u /opt/openhop-userdashboard/collector.py
+StateDirectory=openhop-userdashboard
+StateDirectoryMode=0750
+ReadWritePaths=/var/www/openhop-userdashboard/data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0027
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

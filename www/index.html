@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Live-Funkaktivität und direkt gehörte MeshCore-Repeater.">
+  <title>MeshCore · Repeater-Monitor</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css?v=13">
+  <script type="module" src="dashboard.js?v=15"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>MeshCore Monitor exklusiv nur bei DB0SL <span class="brand-credit">(von DJ0ABR)</span></span></a>
+      <nav aria-label="Dashboard">
+        <a href="#aktivitaet">Funkaktivität</a>
+        <a href="#repeater">Direkte Repeater</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell" id="top">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">MESHCORE-REPEATER</p>
+        <h1 id="station">Repeater-Monitor</h1>
+      </div>
+      <div class="connection">
+        <p id="status" class="status" data-state="waiting" role="status">Warte auf Messdaten</p>
+        <p class="update" id="updated">Noch kein erfolgreicher Abruf</p>
+      </div>
+    </div>
+    <dl class="metrics" aria-label="Paket- und Knotenzähler">
+      <div class="metric">
+        <dt>Pakete empfangen</dt>
+        <dd id="rx">—</dd>
+        <dd class="metric-context">Seit openHop-Start</dd>
+      </div>
+      <div class="metric">
+        <dt>Pakete weitergeleitet</dt>
+        <dd id="forwarded">—</dd>
+        <dd class="metric-context">Seit openHop-Start</dd>
+      </div>
+      <div class="metric">
+        <dt>Flood-Duplikate</dt>
+        <dd id="duplicates">—</dd>
+        <dd class="metric-context">Seit openHop-Start</dd>
+      </div>
+      <div class="metric">
+        <dt>Knoten gesehen</dt>
+        <dd id="nodes">—</dd>
+        <dd class="metric-context">Letzte 60 Minuten</dd>
+        <dd class="metric-context node-types" id="nodes-by-type" hidden></dd>
+      </div>
+    </dl>
+    <div class="panel-grid">
+      <section id="aktivitaet" class="panel activity" aria-labelledby="activity-title">
+        <div class="panel-heading">
+          <h2 id="activity-title">Funkaktivität</h2>
+          <div class="ranges" role="group" aria-label="Zeitraum">
+            <button type="button" aria-pressed="true" data-window="15m">15 Min.</button>
+            <button type="button" aria-pressed="false" data-window="1h">1 Std.</button>
+            <button type="button" aria-pressed="false" data-window="24h">24 Std.</button>
+          </div>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-rx">Empfang</span>
+          <span class="legend-tx">Weiterleitung</span>
+        </div>
+        <div class="chart-totals" id="chart-totals" hidden>
+          <span><strong id="chart-rx-total"></strong> empfangen</span>
+          <span><strong id="chart-tx-total"></strong> weitergeleitet</span>
+          <span class="chart-coverage" id="chart-coverage" hidden></span>
+        </div>
+        <div class="chart-area">
+          <canvas id="packet-chart" tabindex="-1" aria-label="Paketverlauf. Mit den Pfeiltasten einen Messpunkt wählen." aria-describedby="chart-detail" hidden></canvas>
+          <p id="chart-empty">Der Verlauf beginnt mit zwei aufeinanderfolgenden Messpunkten.</p>
+        </div>
+        <p id="chart-detail" class="chart-detail">Pakete je 10 Sekunden</p>
+      </section>
+      <section class="panel radio" aria-labelledby="radio-title">
+        <div class="panel-heading">
+          <h2 id="radio-title">Funkstatus</h2>
+        </div>
+        <p id="radio-profile" class="radio-profile" hidden></p>
+        <div class="airtime">
+          <div><p>Lokales TX-Sendebudget</p><strong id="budget">—</strong></div>
+          <meter id="budget-meter" min="0" max="1" value="0" aria-label="Genutztes TX-Sendebudget" hidden></meter>
+          <p class="detail">Gleitendes 60-Sekunden-Fenster</p>
+        </div>
+        <dl class="radio-values">
+          <div><dt>Rauschpegel</dt><dd id="noise">—</dd></div>
+          <div><dt>CRC-Fehlerrate</dt><dd id="crc" title="CRC-Fehler geteilt durch die Summe aus empfangenen Paketen und CRC-Fehlern">—</dd></div>
+          <div><dt>openHop-Laufzeit</dt><dd id="uptime">—</dd></div>
+        </dl>
+      </section>
+      <section id="repeater" class="panel repeaters" aria-labelledby="repeaters-title">
+        <div class="panel-heading">
+          <h2 id="repeaters-title">Direkt gehörte Repeater</h2>
+          <div class="repeater-actions">
+            <span id="repeater-count" class="count" hidden></span>
+            <button type="button" class="map-button" id="repeater-map-open" aria-haspopup="dialog" aria-controls="repeater-map-dialog">Karte</button>
+          </div>
+        </div>
+        <p class="panel-note">„Zuletzt direkt“ zeigt, wie lange die letzte direkt empfangene Knotenankündigung zurückliegt.</p>
+        <div class="repeater-table">
+          <table aria-labelledby="repeaters-title">
+            <thead>
+              <tr>
+                <th scope="col"><button type="button" data-repeater-sort="name">Repeater <span class="sort-mark" aria-hidden="true"></span></button></th>
+                <th scope="col"><button type="button" data-repeater-sort="lastDirectAt">Zuletzt direkt <span class="sort-mark" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="descending"><button type="button" data-repeater-sort="rssi">RSSI <span class="sort-mark" aria-hidden="true"></span></button></th>
+                <th scope="col"><button type="button" data-repeater-sort="snr">SNR <span class="sort-mark" aria-hidden="true"></span></button></th>
+                <th scope="col"><button type="button" data-repeater-sort="distanceKm">Luftlinie <span class="sort-mark" aria-hidden="true"></span></button></th>
+              </tr>
+            </thead>
+            <tbody id="repeater-rows">
+              <tr><td colspan="5" class="empty-row">Warte auf Nachbardaten.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel announcements" aria-labelledby="announcements-title">
+        <div class="panel-heading">
+          <h2 id="announcements-title">Letzte Advertisements</h2>
+        </div>
+        <p class="panel-note">Je Advertisement letzter Empfang und kürzester beobachteter Weg.</p>
+        <ol id="announcement-list">
+          <li class="empty-row">Warte auf Advertisements.</li>
+        </ol>
+      </section>
+    </div>
+  </main>
+  <dialog class="map-dialog" id="repeater-map-dialog" aria-labelledby="repeater-map-title">
+    <header class="map-dialog-heading">
+      <h2 id="repeater-map-title">Direkt gehörte Repeater</h2>
+      <form method="dialog">
+        <button type="submit" class="map-button">Schließen</button>
+      </form>
+    </header>
+    <p id="repeater-map-status" class="map-status" role="status">Karte wird geladen …</p>
+    <div id="repeater-map-canvas" hidden aria-label="Repeater-Karte"></div>
+    <div class="map-dialog-footer">
+      <div class="map-legend">
+        <span><i class="map-pin map-pin-home" aria-hidden="true"></i> Eigener Repeater</span>
+        <span><i class="map-pin" aria-hidden="true"></i> Direkt gehört</span>
+      </div>
+      <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Kartenfehler melden</a>
+    </div>
+  </dialog>
+  <footer class="shell footer">MeshCore-Monitor <span aria-hidden="true">·</span> <span>Datenquelle <a href="https://openhop.db0sl.de:8000">openHop</a></span></footer>
+</body>
+</html>
